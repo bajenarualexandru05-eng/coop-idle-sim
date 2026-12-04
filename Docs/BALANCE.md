@@ -21,9 +21,9 @@ The bot plays close to optimally, so real players should land a few minutes *aft
 
 Income grows roughly 2x every 2 minutes: about $4/s at 1 min, $50–100/s at 8 min, $500–800/s at 13 min, and $5–25K/s at Prestige.
 
-**Later runs** (mixed bot that spends tokens on estates and the cheapest upgrades): 24m → 17m → 10m → 5m → 3.5m → about 2m. Ascension becomes possible at about the 12th Prestige (6 required + 1,500 lifetime tokens), roughly 75 minutes of total play.
+**Later runs** (mixed bot that spends tokens on estates and the cheapest upgrades): 24m → 17m → 10m → 5.5m → 4m → 3m → about 2m. Ascension becomes possible at about the 15th Prestige (6 required + 1,500 lifetime tokens), roughly 85 minutes of total play.
 
-**Known issue, late game:** around run 14 and later, token gains snowball (about 22K, then 4.4M, then 24.6B tokens per run) because the income bonus per token compounds with Prestige upgrades. Before release, soften `prestigeTokenExponent` or cap `incomeBonusPerLifetimeToken` with a log curve.
+Lifetime tokens keep growing but slow down: from run 25 to run 32 the per-run growth falls from x2.0 to x1.3. The test `Income_Prestige_Upgrades_Stack_Additively_So_Tokens_Cannot_Snowball` guards this.
 
 The EditMode test `PacingTests.First_Prestige_Lands_In_The_Target_Window` fails if Casual leaves 20–30 min or Active leaves 14–25 min.
 
@@ -35,6 +35,7 @@ The EditMode test `PacingTests.First_Prestige_Lands_In_The_Target_Window` fails 
 * Stage capacity: `base × 1.25^level × 2^(level/25)`. Upgrade cost: `base × 1.45^level`. Without a manager a stage runs at 50%.
 * Flow = `min(lay, collect, pack, sell × eggsPerCarton)`, and income = `flow × saleValuePerEgg`.
 * Prestige Tokens = `⌊10 × (runCash / $3M)^0.5 × TokenGain⌋`. Each lifetime token gives +2% All Income.
+* Income Prestige upgrades (Heirloom Recipes, Golden Feed, the three line upgrades, Orchard Market) stack **additively**: level L gives `1 + L × bonus`, e.g. +50% Egg Value per level.
 * Ascension Shards = `⌊3 × (lifetimeTokens / 1500)^0.5 × ShardGain⌋`. Each lifetime shard gives +10% All Income.
 
 ## Tuning knobs (in order of impact)
@@ -52,3 +53,4 @@ After any change, run **Golden Coop → Run Pacing Report** and the EditMode tes
 * **Stage capacities are staggered on purpose.** In an earlier tune all three stages started at the same throughput, so upgrading any single stage changed nothing, which is a frustrating dead end for players. Capacities now differ, and the Farm tab always names the current bottleneck.
 * **Tier values were cut.** Early Bird originally paid back in about 15 s and Jumbo eggs were worth $45. The result was about 40x growth every 2 minutes and a first Prestige at about 6 minutes.
 * **Taps were cut.** Tap strength is 1 s of full stage capacity. At 2 s, a fast tapper got roughly 8x throughput.
+* **Income Prestige upgrades stack additively.** At first they multiplied per level (x1.5 Egg Value per level) while their token cost grew only x1.6 per level. Tokens scale with the square root of run cash, so each level paid for itself faster than it cost. From about run 14 this snowballed to 22K, then 4.4M, then 24.6B tokens per run. With linear stacking, income from upgrades grows with the logarithm of tokens spent, and the loop settles into slowing, roughly polynomial growth.

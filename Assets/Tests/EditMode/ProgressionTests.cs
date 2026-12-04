@@ -58,6 +58,28 @@ namespace GoldenCoop.Tests
         }
 
         [Test]
+        public void Income_Prestige_Upgrades_Stack_Additively_So_Tokens_Cannot_Snowball()
+        {
+            // Token costs grow geometrically per level. If an income upgrade also multiplied per level,
+            // income would grow faster than tokens cost and later runs would explode (1e9+ tokens per run).
+            var incomeStats = new[]
+            {
+                StatType.EggValue, StatType.LayRate, StatType.CollectRate,
+                StatType.PackRate, StatType.SellRate, StatType.GlobalIncome,
+            };
+            var s = TestUtil.NewSession(out _);
+            foreach (var up in s.Database.prestigeUpgrades)
+                foreach (var m in up.modifiers)
+                    if (System.Array.IndexOf(incomeStats, m.stat) >= 0 && m.mode == ModifierMode.MultiplyPerLevel)
+                        Assert.That(System.Math.Pow(m.value, up.maxLevel), Is.LessThanOrEqualTo(100d),
+                            $"{up.id} compounds income per level without a tight cap");
+
+            s.State.Prestige.UpgradeLevels["pu_heirloom_recipes"] = 10;
+            s.Stats.Invalidate();
+            Assert.That(s.Stats.GetDouble(StatType.EggValue), Is.EqualTo(6d).Within(1e-9)); // 1 + 10 x 50%
+        }
+
+        [Test]
         public void Ascension_Resets_Prestige_Layer_And_Grants_Shards()
         {
             var s = TestUtil.NewSession(out _);

@@ -129,7 +129,8 @@ namespace GoldenCoop.Data
                 case StatType.OfflineCapHours:
                     return $"+{value:0.#}h {name}";
                 default:
-                    return $"+{value:0.##} {name}";
+                    // Multiplier stats start at 1, so an additive 0.5 reads as +50%.
+                    return $"+{value * 100d:0.#}% {name}";
             }
         }
     }

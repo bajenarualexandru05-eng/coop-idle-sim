@@ -168,19 +168,19 @@ namespace GoldenCoop.Data
         private static List<PrestigeUpgradeDefinition> CreatePrestigeUpgrades() => new List<PrestigeUpgradeDefinition>
         {
             PUpgrade("pu_heirloom_recipes", "Heirloom Recipes", "Grandma's recipes make your eggs famous.",
-                StatModifier.Mul(StatType.EggValue, 1.5), 3, 1.6, 50),
+                StatModifier.Add(StatType.EggValue, 0.5), 3, 1.6, 50),
             PUpgrade("pu_golden_feed", "Golden Feed Formula", "A secret blend for faster laying.",
-                StatModifier.Mul(StatType.LayRate, 1.4), 3, 1.6, 50),
+                StatModifier.Add(StatType.LayRate, 0.4), 3, 1.6, 50),
             PUpgrade("pu_nest_egg", "Nest Egg Savings", "Start every run with more cash.",
                 StatModifier.Mul(StatType.StartingCash, 5), 2, 1.9, 20),
             PUpgrade("pu_farmhand_training", "Farmhand Training", "Automation Managers are cheaper to hire.",
                 StatModifier.Mul(StatType.ManagerCost, 0.7), 4, 2.0, 8),
             PUpgrade("pu_efficient_lines", "Efficient Lines", "Egg collecting runs faster.",
-                StatModifier.Mul(StatType.CollectRate, 1.3), 4, 1.7, 40),
+                StatModifier.Add(StatType.CollectRate, 0.3), 4, 1.7, 40),
             PUpgrade("pu_packing_mastery", "Packing Mastery", "Cartons are packed faster.",
-                StatModifier.Mul(StatType.PackRate, 1.3), 4, 1.7, 40),
+                StatModifier.Add(StatType.PackRate, 0.3), 4, 1.7, 40),
             PUpgrade("pu_famous_stall", "Famous Stall", "Word spreads: the stall sells more cartons.",
-                StatModifier.Mul(StatType.SellRate, 1.3), 4, 1.7, 40),
+                StatModifier.Add(StatType.SellRate, 0.3), 4, 1.7, 40),
             PUpgrade("pu_sweet_dreams", "Sweet Dreams", "+2h offline time cap.",
                 StatModifier.Add(StatType.OfflineCapHours, 2), 6, 1.8, 8),
             PUpgrade("pu_breeders_discount", "Breeder's Discount", "Chickens are cheaper.",
@@ -188,7 +188,7 @@ namespace GoldenCoop.Data
             PUpgrade("pu_valley_harvest", "Valley Harvest", "Grain Valley's fields feed the flock even better.",
                 StatModifier.Add(StatType.WellFedBonus, 0.25), 10, 2.0, 10, "estate_grain_valley"),
             PUpgrade("pu_orchard_market", "Orchard Market", "Orchard Hill's market buys at premium prices.",
-                StatModifier.Mul(StatType.GlobalIncome, 1.5), 25, 2.0, 20, "estate_orchard_hill"),
+                StatModifier.Add(StatType.GlobalIncome, 0.5), 25, 2.0, 20, "estate_orchard_hill"),
         };
 
         private static List<EstateDefinition> CreateEstates()
