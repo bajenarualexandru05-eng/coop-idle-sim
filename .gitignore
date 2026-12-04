@@ -19,3 +19,9 @@
 .vs/
 .idea/
 .DS_Store
+
+# Headless test project (outside Assets/, so Unity ignores it)
+!/Tools/HeadlessTests/HeadlessTests.csproj
+/Tools/**/bin/
+/Tools/**/obj/
+/Tools/**/TestResults/

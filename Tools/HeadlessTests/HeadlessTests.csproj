@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Runs the EditMode tests (Assets/Tests/EditMode) with plain .NET, no Unity install or license needed.
+    It compiles the engine-independent game code against UnityShim.cs, a few stand-in UnityEngine types.
+    MonoBehaviours (Core/Unity), UI and Editor code are not compiled here; open the project in Unity for those.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>9.0</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup>
+    <Scripts>$(MSBuildThisFileDirectory)../../Assets/Scripts</Scripts>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.5.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="UnityShim.cs" />
+    <Compile Include="$(Scripts)/Core/**/*.cs" Exclude="$(Scripts)/Core/Unity/**" />
+    <Compile Include="$(Scripts)/Data/**/*.cs" />
+    <Compile Include="$(Scripts)/Economy/**/*.cs" />
+    <Compile Include="$(Scripts)/Progression/**/*.cs" />
+    <Compile Include="$(Scripts)/Persistence/**/*.cs" />
+    <Compile Include="$(Scripts)/Monetization/**/*.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../Assets/Tests/EditMode/**/*.cs" />
+  </ItemGroup>
+</Project>

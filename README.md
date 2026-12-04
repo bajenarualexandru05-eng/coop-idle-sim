@@ -176,5 +176,6 @@ UI ──▶ MonetizationManager ──▶ IMonetizationService
   * save round-trip, backup fallback, export/import,
   * mock ads, purchases, pending purchases, Restore, and the real-store contract (grant, save, then confirm),
   * the **pacing contract**: a casual player reaches the first Prestige in 20–30 min.
+* **Without Unity / in CI:** `dotnet test Tools/HeadlessTests` runs the same EditMode tests with the .NET 8 SDK. It compiles the engine-independent code against a small `UnityEngine` stand-in (`UnityShim.cs`); MonoBehaviours, UI and Editor code are only checked in Unity. GitHub Actions (`.github/workflows/tests.yml`) runs it on every push to `main` and every pull request, and uploads the results as a `.trx` file.
 * **Golden Coop → Run Pacing Report:** simulates Active, Mixed, Idle and Casual players and logs a timeline (coop unlocks, managers, cartons, income every 2 min). Run it after changing any balance number.
 * **Inspector:** `BigDouble` fields are edited as text (`2.5e6`, `1e300`), with a formatted preview next to them.

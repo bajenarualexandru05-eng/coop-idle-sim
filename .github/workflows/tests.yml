@@ -1,0 +1,50 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  editmode-headless:
+    name: EditMode tests (headless .NET)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+          cache: true
+          cache-dependency-path: Tools/HeadlessTests/packages.lock.json
+
+      - name: Restore
+        run: dotnet restore Tools/HeadlessTests/HeadlessTests.csproj --locked-mode
+
+      - name: Build
+        run: dotnet build Tools/HeadlessTests/HeadlessTests.csproj --no-restore --configuration Release
+
+      - name: Test
+        run: >
+          dotnet test Tools/HeadlessTests/HeadlessTests.csproj
+          --no-build --configuration Release
+          --logger "trx;LogFileName=results.trx"
+          --logger "console;verbosity=normal"
+          --results-directory Tools/HeadlessTests/TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editmode-test-results
+          path: Tools/HeadlessTests/TestResults
+          if-no-files-found: ignore
