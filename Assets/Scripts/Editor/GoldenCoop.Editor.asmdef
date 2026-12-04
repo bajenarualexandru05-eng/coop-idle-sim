@@ -1,0 +1,20 @@
+{
+    "name": "GoldenCoop.Editor",
+    "rootNamespace": "GoldenCoop.EditorTools",
+    "references": [
+        "GoldenCoop.Runtime",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
