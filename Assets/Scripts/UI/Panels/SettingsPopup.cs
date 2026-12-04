@@ -20,6 +20,7 @@ namespace GoldenCoop.UI
         [SerializeField] private Button importButton;
         [SerializeField] private Button hardResetButton;
         [SerializeField] private Button restoreButton;
+        [SerializeField] private Button privacyButton;
         [SerializeField] private Button debugButton;
         [SerializeField] private TMP_Text infoLabel;
 
@@ -66,6 +67,7 @@ namespace GoldenCoop.UI
                     })));
 
             Listen(restoreButton, () => context.Monetization.RestorePurchases());
+            Listen(privacyButton, () => context.Monetization.ShowPrivacyOptions());
             Listen(debugButton, () => { Hide(); context.UI.OpenDebug(); });
             if (debugButton != null) debugButton.gameObject.SetActive(context.IsDevBuild);
         }
@@ -82,6 +84,9 @@ namespace GoldenCoop.UI
             SetText(notationLabel, st.Notation == 0 ? "Numbers: 1.20M" : "Numbers: 1.20e6");
             SetText(soundLabel, st.SoundOn ? "Sound: On" : "Sound: Off");
             SetText(musicLabel, st.MusicOn ? "Music: On" : "Music: Off");
+            // Required by GDPR-style consent rules wherever the ad network says so; hidden elsewhere.
+            bool privacy = Ctx.Monetization.IsPrivacyOptionsRequired;
+            if (privacyButton != null && privacyButton.gameObject.activeSelf != privacy) privacyButton.gameObject.SetActive(privacy);
             var stats = Session.State.Stats;
             SetText(infoLabel,
                 $"Golden Coop Idle v{Application.version}\n" +

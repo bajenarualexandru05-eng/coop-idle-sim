@@ -24,7 +24,7 @@ namespace GoldenCoop.Monetization
         public string StoreProductId;
         public string TransactionId;
         public string Message;
-        /// <summary>Raw receipt for server-side validation (TODO: validate before granting in production).</summary>
+        /// <summary>Raw store receipt, for optional server-side validation (see Docs/MONETIZATION_SETUP.md).</summary>
         public string Receipt;
 
         public static PurchaseResult Fail(string productId, PurchaseStatus status, string message)

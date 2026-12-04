@@ -115,5 +115,100 @@ namespace GoldenCoop.Tests
             TestUtil.Pump(manager, 6f);
             Assert.That(session.State.Wallet.Gems, Is.EqualTo(gems + pack.gems));
         }
+            // ------------------------------------------------------------------ real-store contract
+
+        [Test]
+        public void Purchase_Is_Confirmed_With_The_Store_Only_After_It_Is_Granted_And_Saved()
+        {
+            var def = session.Database.shopProducts.First(p => p.IsConsumable);
+            long gems = session.State.Wallet.Gems;
+            int savesAtFinish = -1;
+            var store = new FakeStore { OnFinish = _ => savesAtFinish = saves };
+            var m = new MonetizationManager(session, new UnityMonetizationService(new NoRewardedAdProvider(), store, id => true), a => a(), () => saves++);
+            m.Initialize();
+
+            m.Purchase(def);
+            store.CompletePurchase(def.storeProductId, "TX-1");
+
+            Assert.That(session.State.Wallet.Gems, Is.EqualTo(gems + def.gems));
+            Assert.That(store.Finished, Is.EqualTo(new[] { "TX-1" }));
+            Assert.That(savesAtFinish, Is.EqualTo(1), "the grant must be saved before the store is told to confirm");
+        }
+
+        [Test]
+        public void Redelivered_Purchase_Is_Confirmed_Again_But_Granted_Once()
+        {
+            var def = session.Database.shopProducts.First(p => p.IsConsumable);
+            long gems = session.State.Wallet.Gems;
+            var store = new FakeStore();
+            var m = new MonetizationManager(session, new UnityMonetizationService(new NoRewardedAdProvider(), store, id => true), a => a(), () => saves++);
+            m.Initialize();
+
+            // E.g. the app was killed after granting but before the store recorded the confirmation.
+            store.Redeliver(def.storeProductId, "TX-7");
+            store.Redeliver(def.storeProductId, "TX-7");
+
+            Assert.That(session.State.Wallet.Gems, Is.EqualTo(gems + def.gems));
+            Assert.That(store.Finished, Is.EqualTo(new[] { "TX-7", "TX-7" }));
+        }
+
+        [Test]
+        public void Owned_Products_Reported_By_The_Store_Restore_Entitlements_But_Never_Gems()
+        {
+            var starter = session.Database.shopProducts.First(p => !p.IsConsumable);
+            long gems = session.State.Wallet.Gems;
+            mock.DebugGrantOwnership(starter.storeProductId);
+            mock.DebugReportOwnedProducts();
+            mock.DebugReportOwnedProducts();
+
+            Assert.That(manager.IsOwned(starter), Is.True);
+            Assert.That(session.State.Monetization.NoAds, Is.EqualTo(starter.grantsNoAds));
+            Assert.That(session.State.Wallet.Gems, Is.EqualTo(gems));
+            Assert.That(saves, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Without_Sdks_Ads_Are_Never_Ready_And_Purchases_Fail_Politely()
+        {
+            var def = session.Database.shopProducts.First();
+            long gems = session.State.Wallet.Gems;
+            var m = new MonetizationManager(session, new UnityMonetizationService(new NoRewardedAdProvider(), new NoStoreProvider(), id => true), a => a(), () => saves++);
+            m.Initialize();
+            PurchaseResult result = null;
+
+            m.Purchase(def, r => result = r);
+
+            Assert.That(m.IsAdAvailable(AdPlacement.ProductionBoost), Is.False);
+            Assert.That(result.Status, Is.EqualTo(PurchaseStatus.Failed));
+            Assert.That(session.State.Wallet.Gems, Is.EqualTo(gems));
+            Assert.That(m.PriceLabel(def), Is.EqualTo(def.fallbackPriceLabel));
+            Assert.That(m.IsBusy, Is.False);
+        }
+
+        /// <summary>A store that completes purchases when the test says so, and records confirmations.</summary>
+        private sealed class FakeStore : IStoreProvider
+        {
+            private System.Action<PurchaseResult> pending;
+            public System.Action<string> OnFinish;
+            public System.Collections.Generic.List<string> Finished { get; } = new System.Collections.Generic.List<string>();
+            public string Name => "Fake";
+            public event System.Action<PurchaseResult> OnDeferredPurchaseResolved;
+            public event System.Action<string[]> OnOwnedProductsFetched { add { } remove { } }
+            public void Initialize(string[] ids, System.Func<string, bool> isConsumable, System.Action<bool> onComplete) => onComplete(true);
+            public StoreProductInfo GetProductInfo(string id) => new StoreProductInfo { StoreProductId = id, LocalizedPrice = "1,99 €", Available = true };
+            public void Purchase(string id, System.Action<PurchaseResult> onComplete) => pending = onComplete;
+            public void RestorePurchases(System.Action<RestoreResult> onComplete) => onComplete(new RestoreResult { Success = true });
+            public void FinishTransaction(PurchaseResult result) { Finished.Add(result.TransactionId); OnFinish?.Invoke(result.TransactionId); }
+            public void Update(float deltaTime) { }
+
+            public void CompletePurchase(string id, string tx)
+            {
+                var cb = pending; pending = null;
+                cb(new PurchaseResult { Status = PurchaseStatus.Succeeded, StoreProductId = id, TransactionId = tx });
+            }
+
+            public void Redeliver(string id, string tx)
+                => OnDeferredPurchaseResolved?.Invoke(new PurchaseResult { Status = PurchaseStatus.Succeeded, StoreProductId = id, TransactionId = tx });
+        }
     }
 }

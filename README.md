@@ -54,14 +54,16 @@ Assets/
 │  ├─ Economy/                       StatSheet, ProductionModel, PipelineSystem, PurchaseService, Wallet,
 │  │                                 OrderSystem, BoostService, GemShopService
 │  ├─ Progression/                   PrestigeAscensionSystem, OfflineProgressCalculator, PacingSimulator
-│  ├─ Monetization/                  IMonetizationService, MockMonetizationService, UnityMonetizationService (SDK stub),
-│  │                                 MonetizationManager (rewards, fulfillment, transaction log), types
+│  ├─ Monetization/                  IMonetizationService, MockMonetizationService, UnityMonetizationService,
+│  │  │                              MonetizationManager (rewards, fulfillment, transaction log), types
+│  │  ├─ AdMob/                      AdMobRewardedAdProvider (rewarded ads + UMP consent)
+│  │  └─ UnityIap/                   UnityIapStoreProvider (Unity IAP 5 purchases, restore)
 │  ├─ Persistence/                   SaveData (DTOs), SaveMapper, SaveSystem (atomic write + backup, export/import)
 │  ├─ UI/                            UIRoot, TopBarHUD, BottomNavigation, ToastView, BusyOverlay, ConfirmDialog
 │  │  ├─ Panels/                     Farm / Coops / Prestige / Shop tabs, WelcomeBack, Settings, Debug
 │  │  └─ Views/                      ActionRowView, OrderCardView, CoopBadgeView, FloatingText, ButtonPunch, SafeAreaFitter
 │  └─ Editor/                        GoldenCoop.Editor.asmdef: menu, SceneBuilder, BigDouble property drawer
-├─ Tests/EditMode/                   57 NUnit tests (BigDouble, formatter, economy, progression, saves, monetization, pacing)
+├─ Tests/EditMode/                   62 NUnit tests (BigDouble, formatter, economy, progression, saves, monetization, pacing)
 ├─ GameData/                         generated ScriptableObject assets (step 4)
 ├─ Prefabs/UI/                       generated: ActionRow, CoopBadge, FloatingText (step 5)
 └─ Scenes/Main.unity                 generated (step 5)
@@ -140,38 +142,39 @@ Canvas                          Screen Space Overlay, CanvasScaler 1080×1920 ma
 ```
 UI ──▶ MonetizationManager ──▶ IMonetizationService
         (rewards, NoAds,          ├─ MockMonetizationService   Editor / dev builds; outcomes from the Debug Panel
-         dedupe, log, save)       └─ UnityMonetizationService  production stub with TODOs for:
-                                       AdMob (GOLDENCOOP_ADMOB) or LevelPlay (GOLDENCOOP_LEVELPLAY)
-                                       Unity IAP v5 (GOLDENCOOP_UNITY_IAP) or RevenueCat (GOLDENCOOP_REVENUECAT)
+         dedupe, log, save)       └─ UnityMonetizationService  release builds
+                                       ├─ IRewardedAdProvider: AdMobRewardedAdProvider (GOLDENCOOP_ADMOB)
+                                       └─ IStoreProvider:      UnityIapStoreProvider   (GOLDENCOOP_UNITY_IAP)
+                                       (defines set automatically when the packages are installed)
 ```
 
 * **Rewarded ads** (`AdPlacement`): **2x Egg & Stall Boost** (+30 min, stacks to 4 h). **Grain Refill** (when grain < 25%). **Instant Order Rush**. **Offline x2**. Grain Refill and Order Rush share a 2-minute cooldown.
 * **IAP:** Handful of Gems (80), Basket of Gems (500), Farmer's Chest (1,200), and the one-time **Starter Pack: No Ads + Auto-Collector + 300 Gems**.
 * **No Ads:** the reward buttons grant their reward instantly, without a video.
 * **Auto-Collector:** a permanent Collector Manager that survives every reset.
-* **Purchase flow:** busy overlay → service callback → `MainThreadQueue` → fulfill. Each transaction id is granted only once (safe against replays and restores). Then the purchase is logged and saved immediately. Pending (Ask-to-Buy) purchases are granted later through `OnDeferredPurchaseResolved`. Restore re-grants entitlements (No Ads, Auto-Collector) but not consumable Gems.
+* **Purchase flow:** busy overlay → store callback → `MainThreadQueue` → fulfill → save to disk → `FinishTransaction` (the store's confirm). Each transaction id is granted only once, and a purchase is never confirmed before it is saved, so a crash mid-purchase can't lose it. Pending (Ask-to-Buy) purchases are granted later through `OnDeferredPurchaseResolved`. Restore, and the automatic check at launch, re-grant entitlements (No Ads, Auto-Collector) but never consumable Gems.
+* **Consent:** AdMob starts only after Google's UMP consent flow allows it; **Settings → Privacy Settings** appears where the law requires it.
 * **Player-safety rules (enforced in code):**
   * Ads only play when the player taps an opt-in reward button. There are no interstitials.
   * Failed or skipped ads show a friendly toast and grant nothing, and gameplay continues.
   * Every paid item is a convenience: the pacing tests reach Prestige with zero Gems or ads.
-* **Going live:**
-  1. Install the SDKs.
-  2. Add the scripting define.
-  3. Fill in the `TODO` blocks in `UnityMonetizationService.cs`. Every SDK call is sketched there.
-  4. Replace the ad unit IDs. The defaults are Google's public *test* IDs.
-  5. Create products with matching `storeProductId`s.
-  6. Add server-side receipt validation where `MonetizationManager.Fulfill` notes it.
+* **Going live:** follow [`Docs/MONETIZATION_SETUP.md`](Docs/MONETIZATION_SETUP.md):
+  1. Install Unity IAP 5 and Google Mobile Ads 11.3+ from the Package Manager.
+  2. Set the AdMob App IDs and rewarded ad unit IDs (the defaults are Google's public *test* units).
+  3. Publish the consent messages in AdMob.
+  4. Create the four products in both stores.
+  5. Optionally enable receipt validation.
 
 ---
 
 ## 7. Tests & tools
 
-* **Unity Test Runner → EditMode:** 57 tests:
+* **Unity Test Runner → EditMode:** 62 tests:
   * `BigDouble` math, round-trip and formatting,
   * economy, Prestige, Ascension and perks,
   * offline caps and the clock set backwards,
   * save round-trip, backup fallback, export/import,
-  * mock ads, purchases, pending purchases, Restore,
+  * mock ads, purchases, pending purchases, Restore, and the real-store contract (grant, save, then confirm),
   * the **pacing contract**: a casual player reaches the first Prestige in 20–30 min.
 * **Golden Coop → Run Pacing Report:** simulates Active, Mixed, Idle and Casual players and logs a timeline (coop unlocks, managers, cartons, income every 2 min). Run it after changing any balance number.
 * **Inspector:** `BigDouble` fields are edited as text (`2.5e6`, `1e300`), with a formatted preview next to them.

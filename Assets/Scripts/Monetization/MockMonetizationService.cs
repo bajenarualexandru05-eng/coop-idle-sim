@@ -20,6 +20,8 @@ namespace GoldenCoop.Monetization
         public float restoreDelay = 1.0f;
         /// <summary>Seconds after a Pending purchase until it resolves via OnDeferredPurchaseResolved.</summary>
         public float pendingResolveDelay = 5f;
+        /// <summary>Shows the Privacy Settings button, as if the player were in a region with consent laws.</summary>
+        public bool simulatePrivacyOptionsRequired;
     }
 
     /// <summary>
@@ -43,6 +45,10 @@ namespace GoldenCoop.Monetization
         public string ProviderName => "Mock (Editor)";
         public bool IsInitialized { get; private set; }
         public event Action<PurchaseResult> OnDeferredPurchaseResolved;
+        public event Action<string[]> OnOwnedProductsFetched;
+
+        /// <summary>Transaction ids the manager has finished (confirmed). Lets tests check grant-then-confirm.</summary>
+        public List<string> FinishedTransactions { get; } = new List<string>();
 
         /// <param name="isConsumable">Tells the mock which products are consumable (non-consumables are restorable).</param>
         /// <param name="priceLabels">Optional storeId -> price label map (from ShopProductDefinitions).</param>
@@ -173,7 +179,23 @@ namespace GoldenCoop.Monetization
             });
         }
 
+        public void FinishTransaction(PurchaseResult result)
+        {
+            if (result != null && !string.IsNullOrEmpty(result.TransactionId)) FinishedTransactions.Add(result.TransactionId);
+        }
+
+        public bool IsPrivacyOptionsRequired => Settings.simulatePrivacyOptionsRequired;
+        public void ShowPrivacyOptions(Action onClosed) => After(0.3f, () => onClosed?.Invoke());
+
         /// <summary>Debug helper: pretend the account already owns a non-consumable (to test Restore on a fresh install).</summary>
         public void DebugGrantOwnership(string storeProductId) => ownedNonConsumables.Add(storeProductId);
+
+        /// <summary>Debug helper: simulate the store reporting owned products at launch (e.g. after a reinstall).</summary>
+        public void DebugReportOwnedProducts()
+        {
+            var ids = new string[ownedNonConsumables.Count];
+            ownedNonConsumables.CopyTo(ids);
+            OnOwnedProductsFetched?.Invoke(ids);
+        }
     }
 }

@@ -32,7 +32,7 @@ namespace GoldenCoop.Monetization
         public event Action<TransactionRecord> TransactionLogged;
 
         /// <param name="runOnMainThread">Marshals SDK callbacks onto Unity's main thread (MainThreadQueue.Enqueue).</param>
-        /// <param name="requestSave">Called right after any purchase is granted so it is never lost.</param>
+        /// <param name="requestSave">Must save synchronously: it runs right after a purchase is granted, before the store is told to confirm it.</param>
         public MonetizationManager(GameSession session, IMonetizationService service, Action<Action> runOnMainThread, Action requestSave)
         {
             this.session = session;
@@ -40,6 +40,7 @@ namespace GoldenCoop.Monetization
             this.runOnMainThread = runOnMainThread ?? (a => a());
             this.requestSave = requestSave ?? (() => { });
             service.OnDeferredPurchaseResolved += r => this.runOnMainThread(() => HandleDeferred(r));
+            service.OnOwnedProductsFetched += ids => this.runOnMainThread(() => HandleOwnedProducts(ids));
         }
 
         private MonetizationState M => session.State.Monetization;
@@ -211,6 +212,19 @@ namespace GoldenCoop.Monetization
             }));
         }
 
+        // ================================================================== PRIVACY
+
+        public bool IsPrivacyOptionsRequired => service.IsPrivacyOptionsRequired;
+
+        /// <summary>Opens the ad network's consent form so the player can change their choice.</summary>
+        public void ShowPrivacyOptions()
+        {
+            if (IsBusy) return;
+            service.ShowPrivacyOptions(() => runOnMainThread(() => session.Events.RaiseStateChanged()));
+        }
+
+        // ================================================================== RESTORE
+
         public void RestorePurchases(Action<RestoreResult> onComplete = null)
         {
             if (IsBusy) return;
@@ -242,17 +256,49 @@ namespace GoldenCoop.Monetization
 
         private void HandleDeferred(PurchaseResult result)
         {
+            if (result == null || result.Status != PurchaseStatus.Succeeded) return;
             var def = session.Database.shopProducts.FirstOrDefault(p => p != null && p.storeProductId == result.StoreProductId);
-            if (def == null || result.Status != PurchaseStatus.Succeeded) return;
+            if (def == null)
+            {
+                // Unknown product (e.g. removed from the game): confirm so the store stops redelivering it.
+                Log(result.StoreProductId, result.TransactionId, "Ignored", "Unknown product");
+                service.FinishTransaction(result);
+                return;
+            }
             Fulfill(def, result, "Purchased (deferred)");
+        }
+
+        /// <summary>Silently re-grants entitlements the store says the account owns (e.g. after a reinstall). Never grants Gems.</summary>
+        private void HandleOwnedProducts(string[] ids)
+        {
+            if (ids == null) return;
+            int restored = 0;
+            foreach (var id in ids)
+            {
+                var def = session.Database.shopProducts.FirstOrDefault(p => p != null && p.storeProductId == id);
+                if (def == null || def.IsConsumable || M.OwnedNonConsumables.Contains(id)) continue;
+                GrantEntitlements(def);
+                Log(id, "store-sync", "Restored", "Owned on this store account");
+                restored++;
+            }
+            if (restored == 0) return;
+            requestSave();
+            session.Events.RaiseToast($"Restored {restored} purchase(s) from your store account.", ToastKind.Success);
+            session.Events.RaiseStateChanged();
         }
 
         /// <summary>Grants a successful purchase exactly once per transaction id, then saves immediately.</summary>
         private void Fulfill(ShopProductDefinition def, PurchaseResult result, string status)
         {
-            // TODO(production): validate result.Receipt server-side before granting.
+            // Google Play receipts can be checked on the device (GOLDENCOOP_IAP_LOCAL_VALIDATION); for the strongest
+            // protection, send result.Receipt to your own server for verification before this point.
             string txId = string.IsNullOrEmpty(result.TransactionId) ? Guid.NewGuid().ToString("N") : result.TransactionId;
-            if (!M.FulfilledTransactions.Add(txId)) return; // already granted
+            if (!M.FulfilledTransactions.Add(txId))
+            {
+                // Already granted (e.g. redelivered after a crash before confirming): just confirm it.
+                service.FinishTransaction(result);
+                return;
+            }
 
             if (def.gems > 0) session.Wallet.AddGems(def.gems);
             GrantEntitlements(def);
@@ -260,6 +306,8 @@ namespace GoldenCoop.Monetization
             session.Events.RaiseToast($"Thank you! {def.displayName} received.", ToastKind.Reward);
             session.Events.RaiseStateChanged();
             requestSave();
+            // Only now, with the reward saved to disk, may the store consider the purchase delivered.
+            service.FinishTransaction(result);
         }
 
         private void GrantEntitlements(ShopProductDefinition def)

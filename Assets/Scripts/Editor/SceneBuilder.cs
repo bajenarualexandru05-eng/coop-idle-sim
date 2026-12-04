@@ -442,7 +442,7 @@ namespace GoldenCoop.EditorTools
 
         private static SettingsPopup BuildSettings(Transform parent)
         {
-            var window = Modal("SettingsPopup", parent, out var root, 940, 1500);
+            var window = Modal("SettingsPopup", parent, out var root, 940, 1600);
             var p = root.gameObject.AddComponent<SettingsPopup>();
             Text("Title", window, "Settings", 52, Ink, TextAlignmentOptions.Center, FontStyles.Bold);
             var notation = Btn("Notation", window, "Numbers", Brown, out var notationLabel, 32); Height(notation.transform, 90);
@@ -463,6 +463,7 @@ namespace GoldenCoop.EditorTools
             var export = Btn("Export", saveRow, "Export (copy)", Green, out _, 30);
             var import = Btn("Import", saveRow, "Import", Sky, out _, 30);
             var restore = Btn("Restore", window, "Restore Purchases", Brown, out _, 30); Height(restore.transform, 90);
+            var privacy = Btn("Privacy", window, "Privacy Settings", Brown, out _, 30); Height(privacy.transform, 90);
             var debug = Btn("Debug", window, "Developer Tools", Purple, out _, 30); Height(debug.transform, 90);
             var reset = Btn("HardReset", window, "Hard Reset", Red, out _, 30); Height(reset.transform, 90);
             var info = Text("Info", window, "", 24, Brown, TextAlignmentOptions.Center);
@@ -471,7 +472,7 @@ namespace GoldenCoop.EditorTools
             Wire(p, "closeButton", close); Wire(p, "notationButton", notation); Wire(p, "notationLabel", notationLabel);
             Wire(p, "soundButton", sound); Wire(p, "soundLabel", soundLabel); Wire(p, "musicButton", music); Wire(p, "musicLabel", musicLabel);
             Wire(p, "saveStringField", input); Wire(p, "exportButton", export); Wire(p, "importButton", import);
-            Wire(p, "hardResetButton", reset); Wire(p, "restoreButton", restore); Wire(p, "debugButton", debug); Wire(p, "infoLabel", info);
+            Wire(p, "hardResetButton", reset); Wire(p, "restoreButton", restore); Wire(p, "privacyButton", privacy); Wire(p, "debugButton", debug); Wire(p, "infoLabel", info);
             return p;
         }
 

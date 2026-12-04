@@ -3,7 +3,9 @@
     "rootNamespace": "GoldenCoop",
     "references": [
         "Unity.TextMeshPro",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "Unity.Purchasing",
+        "Unity.Purchasing.Security"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -12,6 +14,17 @@
     "precompiledReferences": [],
     "autoReferenced": true,
     "defineConstraints": [],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.purchasing",
+            "expression": "5.0.0",
+            "define": "GOLDENCOOP_UNITY_IAP"
+        },
+        {
+            "name": "com.google.ads.mobile",
+            "expression": "11.3.0",
+            "define": "GOLDENCOOP_ADMOB"
+        }
+    ],
     "noEngineReferences": false
 }

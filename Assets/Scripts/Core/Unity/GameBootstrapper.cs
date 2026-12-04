@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using GoldenCoop.Data;
@@ -30,6 +31,8 @@ namespace GoldenCoop.Core
         [Tooltip("Force the mock even in release builds (e.g. for store screenshots). Never ship with this on.")]
         [SerializeField] private bool forceMockMonetization;
         [SerializeField] private MockMonetizationSettings mockSettings = new MockMonetizationSettings();
+        [Tooltip("Real SDK settings: AdMob rewarded ad units, consent testing, store timeouts. See Docs/MONETIZATION_SETUP.md.")]
+        [SerializeField] private ProductionMonetizationSettings productionSettings = new ProductionMonetizationSettings();
 
         [Header("Mobile")]
         [SerializeField] private int targetFrameRate = 60;
@@ -96,23 +99,28 @@ namespace GoldenCoop.Core
             var db = ctx.Session.Database;
             bool useMock = Application.isEditor || forceMockMonetization || (Debug.isDebugBuild && useMockInDevelopmentBuilds);
 
+            Func<string, bool> isConsumable = id =>
+            {
+                var def = db.shopProducts.FirstOrDefault(p => p != null && p.storeProductId == id);
+                return def == null || def.IsConsumable;
+            };
+
             IMonetizationService service;
             if (useMock)
             {
                 var prices = new Dictionary<string, string>();
                 foreach (var p in db.shopProducts.Where(p => p != null)) prices[p.storeProductId] = p.fallbackPriceLabel;
-                var mock = new MockMonetizationService(mockSettings,
-                    id => { var def = db.shopProducts.FirstOrDefault(p => p != null && p.storeProductId == id); return def == null || def.IsConsumable; },
-                    prices);
+                var mock = new MockMonetizationService(mockSettings, isConsumable, prices);
                 ctx.MockMonetization = mock;
                 service = mock;
             }
             else
             {
-                service = new UnityMonetizationService();
+                service = new UnityMonetizationService(productionSettings, Debug.isDebugBuild, isConsumable);
             }
 
-            ctx.Monetization = new MonetizationManager(ctx.Session, service, MainThreadQueue.Enqueue, () => simulationLoop.RequestSave());
+            // Purchases save synchronously before the store is told to confirm them.
+            ctx.Monetization = new MonetizationManager(ctx.Session, service, MainThreadQueue.Enqueue, () => simulationLoop.SaveNow());
             Debug.Log($"[GoldenCoop] Monetization provider: {service.ProviderName}");
         }
 
